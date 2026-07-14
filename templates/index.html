@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart Assistive Glove | Review 1</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/glove-poses.css') }}">
+</head>
+<body>
+  <div class="ambient-orb orb-one"></div>
+  <div class="ambient-orb orb-two"></div>
+
+  <aside id="contactsSidebar" class="contacts-sidebar" aria-label="Emergency contacts">
+    <div class="sidebar-heading">
+      <div>
+        <p class="eyebrow">SAFETY NETWORK</p>
+        <h2><i class="bi bi-people-fill"></i> Emergency Contacts</h2>
+      </div>
+      <button id="closeContacts" class="icon-button" aria-label="Close contacts"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <p class="sidebar-description">Contacts are saved locally in this browser for this software prototype.</p>
+    <div id="contactCards" class="contact-cards">
+      <div class="empty-contacts">
+        <i class="bi bi-person-plus"></i>
+        <strong>No Emergency Contacts Added</strong>
+        <span>Add a parent or guardian for simulated Telegram alerts.</span>
+      </div>
+    </div>
+    <button id="addContactBtn" class="primary-button"><i class="bi bi-plus-lg"></i> Add Contact</button>
+  </aside>
+  <div id="sidebarScrim" class="sidebar-scrim"></div>
+
+  <div id="contactModal" class="contact-modal" role="dialog" aria-modal="true" aria-labelledby="contactModalTitle">
+    <form id="contactForm" class="contact-form">
+      <div class="sidebar-heading">
+        <div>
+          <p class="eyebrow">CONTACT DETAILS</p>
+          <h2 id="contactModalTitle">Add Emergency Contact</h2>
+        </div>
+        <button type="button" id="cancelContactTop" class="icon-button" aria-label="Close form"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <input id="contactEditId" type="hidden">
+      <label>Name<input id="contactName" required maxlength="45" placeholder="e.g. Rahul Kumar"></label>
+      <label>Relationship<input id="contactRelationship" required maxlength="40" placeholder="e.g. Father"></label>
+      <label>Phone Number<input id="contactPhone" type="tel" required maxlength="20" placeholder="+91 98765 43210"></label>
+      <label>Telegram Username<input id="contactTelegram" required maxlength="50" placeholder="@guardian_username"></label>
+      <div class="form-actions">
+        <button type="button" id="cancelContact" class="secondary-button">Cancel</button>
+        <button type="submit" class="primary-button">Save Contact</button>
+      </div>
+    </form>
+  </div>
+
+  <main class="dashboard container-fluid px-3 px-xl-4 py-3 py-xl-4">
+    <header class="dashboard-header">
+      <div class="brand">
+        <div class="brand-logo"><i class="bi bi-hand-index-thumb-fill"></i></div>
+        <div>
+          <p class="eyebrow">AI-POWERED ASSISTIVE TECHNOLOGY</p>
+          <h1>Smart Assistive Glove <span>REVIEW 1</span></h1>
+          <p class="brand-subtitle">Speech-impaired communication using ML-based gesture recognition</p>
+        </div>
+      </div>
+      <div class="header-status">
+        <div class="datetime"><i class="bi bi-calendar3"></i><span id="currentDate">--</span><i class="bi bi-clock ms-2"></i><span id="currentTime">--</span></div>
+        <div class="connection-pill"><b></b> LIVE CONNECTED</div>
+        <div class="utility-status"><i class="bi bi-battery-half"></i> <span>86%</span><i class="bi bi-wifi ms-2"></i> <span>Secure</span></div>
+        <button id="contactsToggle" class="contacts-button"><i class="bi bi-person-lines-fill"></i> Contacts</button>
+      </div>
+    </header>
+
+    <section class="dashboard-grid">
+      <article class="glass-card sensor-card">
+        <div class="card-heading"><div><p class="eyebrow">LIVE TELEMETRY</p><h2><i class="bi bi-activity"></i> Sensor Stream</h2></div><span class="connection-label"><b></b> Connected</span></div>
+        <div class="section-title"><span>Flex Sensors</span><small>Finger bend intensity</small></div>
+        <div id="flexSensors" class="sensor-list"></div>
+        <div class="section-title mpu-title"><span>MPU6050</span><small>Accelerometer only</small></div>
+        <div class="accelerometer-panel">
+          <div class="accelerometer-title"><i class="bi bi-arrows-move"></i> Acceleration <span>m/s²</span></div>
+          <div id="accelerometer" class="axis-list"></div>
+        </div>
+        <p class="updated-status"><i class="bi bi-arrow-repeat"></i> Updated every second · <span id="timestamp">connecting…</span></p>
+      </article>
+
+      <article class="glass-card glove-card">
+        <div class="card-heading"><div><p class="eyebrow">DIGITAL TWIN</p><h2><i class="bi bi-hand-index-thumb"></i> Smart Glove Visualization</h2></div><span class="simulation-chip">SIMULATION</span></div>
+        <div class="glove-stage">
+          <div class="stage-grid"></div><div class="scan-line"></div><div class="stage-dot dot-one"></div><div class="stage-dot dot-two"></div>
+          <div class="stage-hud"><span><i class="bi bi-broadcast-pin"></i> LIVE POSE</span><b id="poseMotion">IDLE</b></div>
+          <div id="gestureSymbol" class="gesture-symbol" aria-hidden="true">✋</div>
+          <svg id="smartGlove" class="smart-glove" viewBox="0 0 400 420" role="img" aria-label="Animated smart glove">
+            <defs>
+              <linearGradient id="gloveGradient" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#64e5ff"/><stop offset=".45" stop-color="#176481"/><stop offset="1" stop-color="#0b263d"/></linearGradient>
+              <linearGradient id="fingerGradient" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#80eeff"/><stop offset="1" stop-color="#17627e"/></linearGradient>
+              <filter id="glow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            </defs>
+            <g id="glovePose">
+              <path class="glove-wrist" d="M136 348 L264 348 L286 408 L114 408 Z"/>
+              <path class="glove-palm" d="M116 178 Q122 148 152 148 L248 148 Q278 148 284 180 L284 316 Q279 354 242 362 L158 362 Q121 354 116 316 Z"/>
+              <g class="glove-circuits"><path d="M154 238 H202 L226 214"/><path d="M154 274 H215 L246 248"/><circle cx="226" cy="214" r="5"/><circle cx="246" cy="248" r="5"/></g>
+              <g id="fistPose" class="fist-pose" aria-hidden="true">
+                <path class="fist-shell" d="M125 184 Q125 158 151 158 H247 Q274 158 276 186 L276 255 Q272 301 239 318 H163 Q128 302 124 264 Z"/>
+                <path class="fist-knuckles" d="M137 186 H263 M137 215 H263 M157 186 V215 M188 186 V215 M219 186 V215 M248 186 V215"/>
+                <path class="fist-thumb" d="M121 229 Q143 215 168 229 L185 248 Q176 273 149 270 L126 254 Q114 244 121 229 Z"/>
+              </g>
+              <g id="callPose" class="call-pose" aria-hidden="true">
+                <path class="fist-shell" d="M136 185 Q136 165 157 165 H241 Q265 165 267 190 L267 260 Q260 294 232 305 H164 Q138 292 135 260 Z"/>
+                <path class="fist-knuckles" d="M145 195 H255 M145 221 H255 M171 195 V221 M199 195 V221 M227 195 V221"/>
+                <rect class="call-finger" x="93" y="208" width="75" height="34" rx="17" transform="rotate(-28 150 225)"/>
+                <rect class="call-finger" x="254" y="105" width="35" height="93" rx="17" transform="rotate(18 272 198)"/>
+              </g>
+              <g id="fingerThumb" class="glove-finger thumb-finger" transform="rotate(-34 133 221)"><rect x="105" y="156" width="46" height="112" rx="22"/><path d="M115 207 H141"/></g>
+              <g id="fingerIndex" class="glove-finger" transform-origin="160 165"><rect x="138" y="55" width="45" height="137" rx="22"/><path d="M148 125 H174"/></g>
+              <g id="fingerMiddle" class="glove-finger" transform-origin="204 150"><rect x="182" y="26" width="45" height="166" rx="22"/><path d="M192 111 H218"/></g>
+              <g id="fingerRing" class="glove-finger" transform-origin="248 165"><rect x="226" y="54" width="45" height="138" rx="22"/><path d="M236 125 H262"/></g>
+              <g id="fingerLittle" class="glove-finger" transform-origin="287 185"><rect x="270" y="88" width="40" height="108" rx="20"/><path d="M280 142 H300"/></g>
+              <circle class="palm-sensor" cx="200" cy="232" r="12"/><circle class="palm-sensor inner" cx="200" cy="232" r="5"/>
+            </g>
+          </svg>
+          <div id="poseName" class="pose-name">Open Palm · Hello</div>
+          <div id="poseCue" class="pose-cue"><i class="bi bi-hand-index-thumb"></i> Select a gesture to view its hand shape</div>
+        </div>
+        <div class="glove-legend"><span><b></b> Flex sensor active</span><span><b></b> Wireless data link</span><span><b></b> ESP32 simulation</span></div>
+      </article>
+
+      <article class="glass-card recognition-card">
+        <p class="eyebrow">AI GESTURE RECOGNITION</p><h2><i class="bi bi-cpu"></i> Neural Gesture Model</h2>
+        <div class="confidence-orbit"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50"/><circle id="confidenceCircle" class="confidence-circle" cx="60" cy="60" r="50"/></svg><div><strong id="confidence">--%</strong><span>Confidence</span></div></div>
+        <p class="recognition-label">RECOGNIZED GESTURE</p><h3 id="gesture">Select a gesture</h3>
+        <div class="model-health"><span><i class="bi bi-diagram-3-fill"></i> Neural Network Active</span><span><i class="bi bi-cpu-fill"></i> AI Processing Ready</span></div>
+        <div class="prediction-status"><b></b> Prediction status: <strong id="predictionStatus">Waiting for input</strong></div>
+      </article>
+
+      <article class="glass-card text-card">
+        <div class="card-heading"><div><p class="eyebrow">COMMUNICATION OUTPUT</p><h2><i class="bi bi-chat-square-text"></i> English Text</h2></div><span class="output-chip">AI OUTPUT</span></div>
+        <div class="ai-chat"><div class="chat-avatar"><i class="bi bi-robot"></i></div><div><small>RECOGNIZED SENTENCE</small><p id="sentence">Choose a gesture to begin communication.</p></div></div>
+      </article>
+
+      <article class="glass-card voice-card">
+        <div class="card-heading"><div><p class="eyebrow">VOICE ENGINE</p><h2><i class="bi bi-volume-up"></i> English Voice</h2></div><span class="output-chip">READY</span></div>
+        <div id="speakerVisual" class="speaker-visual"><i class="bi bi-volume-up-fill"></i><span></span><span></span><span></span></div>
+        <strong id="voiceStatus">Voice Output Ready</strong><p>Browser Speech API · English</p>
+        <button id="speakBtn" class="secondary-button" disabled><i class="bi bi-play-fill"></i> Speak Again</button>
+      </article>
+
+      <article id="notificationCard" class="glass-card telegram-card">
+        <div class="card-heading"><div><p class="eyebrow">EMERGENCY CHANNEL</p><h2><i class="bi bi-telegram"></i> Telegram Notification</h2></div><span id="alertState" class="telegram-state">MONITORING</span></div>
+        <div id="notificationContent" class="notification-content"><div class="telegram-icon"><i class="bi bi-telegram"></i></div><div><strong>Monitoring...</strong><p>No Alert Required</p></div></div>
+      </article>
+    </section>
+
+    <section class="glass-card workflow-card">
+      <div><p class="eyebrow">SOFTWARE PROTOTYPE PIPELINE</p><h2>Hardware Workflow</h2></div>
+      <div class="workflow">
+        <span>Hand Gesture</span><i class="bi bi-arrow-right"></i><span>Flex Sensors<small>Finger bending</small></span><i class="bi bi-arrow-right"></i><span>MPU6050<small>Acceleration & orientation</small></span><i class="bi bi-arrow-right"></i><span>ESP32</span><i class="bi bi-arrow-right"></i><span>ML Recognition</span><i class="bi bi-arrow-right"></i><span>English Text</span><i class="bi bi-arrow-right"></i><span>English Voice</span><i class="bi bi-arrow-right"></i><span>Telegram Alert<small>Emergency only</small></span>
+      </div>
+    </section>
+
+    <section class="glass-card gesture-card">
+      <div class="card-heading"><div><p class="eyebrow">MANUAL GESTURE SIMULATOR</p><h2><i class="bi bi-hand-index-thumb"></i> Choose a Gesture</h2></div><p>Selected gesture remains active</p></div>
+      <div id="gestureButtons" class="gesture-buttons"></div>
+    </section>
+
+    <footer class="system-footer"><span>✔ Smart Glove Connected</span><span>✔ Flex Sensors Active</span><span>✔ Accelerometer Active</span><span>✔ ML Recognition Active</span><span>✔ Voice Output Ready</span><span>✔ Telegram Ready</span><span>✔ Review 1 Prototype</span></footer>
+  </main>
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/glove-poses.js') }}"></script>
+</body>
+</html>
