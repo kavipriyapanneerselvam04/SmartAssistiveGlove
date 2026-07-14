@@ -1,52 +1,36 @@
-"""Smart Assistive Glove — Review 1 software prototype.
-
-Hardware, ML classification and Telegram delivery are intentionally simulated.
-"""
+"""Smart Assistive Glove review prototype Flask application."""
 from __future__ import annotations
 
-import random
-import asyncio
-import logging
 import os
+import random
 from datetime import datetime
 from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request
 
 try:
+    import requests
+except ImportError:
+    requests = None
+
+try:
     from dotenv import load_dotenv
-    # Load the project configuration explicitly.  ``override=True`` prevents an
-    # empty variable inherited by the Flask process from masking a valid .env
-    # value.
     load_dotenv(dotenv_path=Path(__file__).with_name(".env"), override=True)
 except ImportError:
     pass
 
-try:
-    from telegram import Bot
-except ImportError:
-    Bot = None
-
 app = Flask(__name__)
 
 GESTURES = {
-    "Hello": "Hello!",
-    "Thank You": "Thank you.",
-    "Good Morning": "Good morning!",
-    "Yes": "Yes.",
-    "No": "No.",
-    "Stop": "Please stop.",
-    "Come Here": "Please come here.",
-    "I Need Water": "I need water.",
-    "I Need Food": "I need food.",
-    "I Need Medicine": "I need medicine.",
+    "Hello": "Hello!", "Thank You": "Thank you.", "Good Morning": "Good morning!",
+    "Yes": "Yes.", "No": "No.", "Stop": "Please stop.",
+    "Come Here": "Please come here.", "I Need Water": "I need water.",
+    "I Need Food": "I need food.", "I Need Medicine": "I need medicine.",
     "I Need Bathroom": "I need to use the bathroom.",
     "Call My Parents": "Please call my parents immediately.",
-    "Please Help Me": "Please help me.",
-    "Emergency": "Emergency! Please help me immediately.",
+    "Please Help Me": "Please help me.", "Emergency": "Emergency! Please help me immediately.",
 }
 
-# Flex profiles are fixed per gesture so a selected gesture always has the same pose.
 GESTURE_POSES = {
     "Hello": {"thumb": 10, "index": 5, "middle": 5, "ring": 5, "little": 8},
     "Thank You": {"thumb": 20, "index": 18, "middle": 18, "ring": 18, "little": 20},
@@ -63,49 +47,76 @@ GESTURE_POSES = {
     "Please Help Me": {"thumb": 72, "index": 66, "middle": 68, "ring": 70, "little": 70},
     "Emergency": {"thumb": 100, "index": 100, "middle": 100, "ring": 100, "little": 100},
 }
-
 ALERT_GESTURES = {"Emergency", "Please Help Me", "Call My Parents"}
 
-def send_telegram_alert(gesture: str, timestamp: str) -> dict:
-    """Send a real Bot API message when credentials are configured."""
+
+def send_telegram_message(chat_id: str, message: str) -> dict:
+    """Send one Telegram message and return a safe, UI-ready result."""
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
-    if Bot is None:
-        return {
-            "sent": False,
-            "mode": "missing_dependency",
-            "message": "Telegram library is not installed. Run: pip install -r requirements.txt",
-        }
-    if not token or not chat_id:
-        return {
-            "sent": False,
-            "mode": "not_configured",
-            "message": "Telegram credentials are not configured.",
-        }
-
-    text = (
-        "🚨 Smart Assistive Glove Alert\n\n"
-        "Emergency Gesture Detected\n"
-        f"Recognized Gesture: {gesture}\n\n"
-        "User requires immediate assistance.\n"
-        "Please contact immediately.\n\n"
-        f"Time: {timestamp}"
-    )
-
-    async def deliver() -> None:
-        async with Bot(token=token) as bot:
-            await bot.send_message(chat_id=chat_id, text=text)
+    if requests is None:
+        return {"success": False, "error": "The requests package is not installed."}
+    if not token:
+        return {"success": False, "error": "TELEGRAM_BOT_TOKEN is not configured."}
+    if not str(chat_id).strip():
+        return {"success": False, "error": "Telegram Chat ID is required."}
 
     try:
-        asyncio.run(deliver())
-        return {"sent": True, "mode": "live", "message": "Telegram message sent."}
-    except Exception as exc:
-        app.logger.warning("Telegram delivery failed: %s", type(exc).__name__)
-        return {
-            "sent": False,
-            "mode": "failed",
-            "message": "Telegram delivery failed. Ensure the bot has been started and the chat ID is correct.",
-        }
+        response = requests.post(
+            f"https://api.telegram.org/bot{token}/sendMessage",
+            json={"chat_id": str(chat_id).strip(), "text": message},
+            timeout=10,
+        )
+        payload = response.json() if response.content else {}
+        if response.ok and payload.get("ok"):
+            return {"success": True}
+        return {"success": False, "error": payload.get("description", "Telegram rejected the message.")}
+    except requests.RequestException as exc:
+        app.logger.warning("Telegram request failed: %s", type(exc).__name__)
+        return {"success": False, "error": "Unable to reach Telegram. Check the network and Chat ID."}
+    except ValueError:
+        return {"success": False, "error": "Telegram returned an invalid response."}
+
+
+def emergency_message(gesture: str, timestamp: str) -> str:
+    return (
+        "🚨 Smart Assistive Glove Alert\n\n"
+        "Emergency Gesture Detected\n\n"
+        f"Gesture:\n{gesture}\n\n"
+        "User requires immediate assistance.\n\n"
+        f"Time:\n{timestamp}\n\n"
+        "Please contact immediately."
+    )
+
+
+def normalise_contacts(raw_contacts: object) -> list[dict]:
+    """Accept only the safe contact fields sent from browser local storage."""
+    if not isinstance(raw_contacts, list):
+        return []
+    contacts = []
+    for contact in raw_contacts[:30]:
+        if not isinstance(contact, dict):
+            continue
+        name = str(contact.get("name", "Contact")).strip()[:45] or "Contact"
+        chat_id = str(contact.get("telegram_chat_id", contact.get("telegram", ""))).strip()[:50]
+        contacts.append({"name": name, "telegram_chat_id": chat_id})
+    return contacts
+
+
+def deliver_to_contacts(contacts: list[dict], message: str) -> dict:
+    results = []
+    for contact in contacts:
+        delivery = send_telegram_message(contact["telegram_chat_id"], message)
+        results.append({
+            "name": contact["name"],
+            "status": "Delivered" if delivery["success"] else "Failed",
+            **({"reason": delivery["error"]} if not delivery["success"] else {}),
+        })
+    return {
+        "total_contacts": len(contacts),
+        "success": sum(result["status"] == "Delivered" for result in results),
+        "failed": sum(result["status"] == "Failed" for result in results),
+        "results": results,
+    }
 
 
 @app.get("/")
@@ -115,43 +126,38 @@ def dashboard():
 
 @app.get("/api/glove-data")
 def glove_data():
-    """Return simulated flex-sensor and MPU6050 accelerometer readings."""
     return jsonify({
         "timestamp": datetime.now().strftime("%d %b %Y, %I:%M:%S %p"),
         "status": "Connected (Simulation)",
-        "flex": {
-            "thumb": random.randint(18, 92),
-            "index": random.randint(15, 96),
-            "middle": random.randint(15, 96),
-            "ring": random.randint(15, 92),
-            "little": random.randint(15, 88),
-        },
+        "flex": {"thumb": random.randint(18, 92), "index": random.randint(15, 96), "middle": random.randint(15, 96), "ring": random.randint(15, 92), "little": random.randint(15, 88)},
         "accelerometer": {axis: round(random.uniform(-1.8, 1.8), 2) for axis in "xyz"},
     })
 
 
+@app.post("/api/test-telegram")
+def test_telegram():
+    """Send a test message to one saved contact's own Telegram Chat ID."""
+    contact = normalise_contacts([((request.get_json(silent=True) or {}).get("contact", {}))])
+    if not contact:
+        return jsonify({"ok": False, "message": "Contact details are required."}), 400
+    result = deliver_to_contacts(contact, "✅ Test message from Smart Assistive Glove Prototype")
+    return jsonify({"ok": True, "telegram": result})
+
+
 @app.post("/api/simulate-gesture")
 def simulate_gesture():
-    """Simulate deterministic gesture recognition and Telegram alert eligibility."""
-    gesture = (request.get_json(silent=True) or {}).get("gesture", "")
+    data = request.get_json(silent=True) or {}
+    gesture = data.get("gesture", "")
     if gesture not in GESTURES:
         return jsonify({"ok": False, "message": "Unknown gesture"}), 400
 
     timestamp = datetime.now().strftime("%d %b %Y, %I:%M:%S %p")
     alert_required = gesture in ALERT_GESTURES
-    telegram = send_telegram_alert(gesture, timestamp) if alert_required else {
-        "sent": False, "mode": "not_required", "message": "No alert required."
-    }
-    return jsonify({
-        "ok": True,
-        "gesture": gesture,
-        "sentence": GESTURES[gesture],
-        "confidence": 98,
-        "glove_pose": GESTURE_POSES[gesture],
-        "alert_required": alert_required,
-        "telegram": telegram,
-        "timestamp": timestamp,
-    })
+    telegram = ({"total_contacts": 0, "success": 0, "failed": 0, "results": []}
+                if not alert_required else deliver_to_contacts(normalise_contacts(data.get("contacts")), emergency_message(gesture, timestamp)))
+    return jsonify({"ok": True, "gesture": gesture, "sentence": GESTURES[gesture], "confidence": 98,
+                    "glove_pose": GESTURE_POSES[gesture], "alert_required": alert_required,
+                    "telegram": telegram, "timestamp": timestamp})
 
 
 if __name__ == "__main__":
